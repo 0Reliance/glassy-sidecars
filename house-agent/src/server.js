@@ -81,6 +81,9 @@ function createApp(cfg, deps = {}) {
         maxSteps: cfg.maxSteps,
       })
       sessions.record(key, task, out.reply)
+      // Opt-in, for whoever runs it: which tools ran and whether they worked. Never the arguments or
+      // the reply, which are a member's words.
+      if (cfg.logSteps) console.log(`[house-agent] steps: ${out.steps.map(x => `${x.tool}:${x.ok ? 'ok' : 'failed'}`).join(' ') || 'none'}${out.stoppedEarly ? ' (stopped early)' : ''}`)
       send(res, 200, {
         id: `chatcmpl_${crypto.randomUUID()}`,
         object: 'chat.completion',
@@ -127,6 +130,7 @@ function configFromEnv(env = process.env) {
     baseUrl: env.HOUSE_AGENT_BASE_URL || env.OLLAMA_BASE_URL || null,
     apiKey: env.HOUSE_AGENT_API_KEY || null,
     displayName: env.HOUSE_AGENT_NAME || 'House agent',
+    logSteps: env.HOUSE_AGENT_LOG_STEPS === 'true',
     maxSteps: Number(env.HOUSE_AGENT_MAX_STEPS || 8),
     sessionsFile: env.HOUSE_AGENT_DATA ? `${env.HOUSE_AGENT_DATA.replace(/\/$/, '')}/sessions.json` : null,
   }
