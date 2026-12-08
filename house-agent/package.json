@@ -1,0 +1,23 @@
+{
+  "name": "glassy-house-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An agent that helps everyone in a group Glassy, on the group's own model",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "bench": "node bench/run.js"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.116",
+    "@ai-sdk/google": "^4.0.134",
+    "@ai-sdk/openai": "^4.0.131",
+    "@ai-sdk/openai-compatible": "^3.0.101",
+    "ai": "^7.1.2",
+    "ai-sdk-ollama": "^4.7.0"
+  }
+}

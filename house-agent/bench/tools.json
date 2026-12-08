@@ -1,0 +1,888 @@
+{
+ "source": "Glassy 2.68.7 tools/list, cut to the house agent tools",
+ "tools": [
+  {
+   "name": "glassy_search",
+   "description": "Search everything in the person’s Glassy (notes, documents, bookmarks, Obsidian vault files, voice transcripts) by meaning and by words. Start here for \"what do I already know about X\". Results are ranked by meaning and lifted when the title or text contains the query’s words. The archive is searched too: archived hits carry archived: true (pass include_archived: false for the working space only); deleted items never return. Pass exclude_mine to leave out what you wrote yourself. Narrower neighbors: glassy_recall for your own memories, glassy_obsidian_query for Obsidian files only, glassy_list_notes / glassy_list_documents to browse by filter. A hit is a candidate, not a fact: read it with glassy_read_note or glassy_read_document before you cite it. When search by meaning cannot run, the answer is word matches and degraded[] says why; a thin result with degraded[] is not \"nothing matched\". Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "query": {
+      "type": "string",
+      "minLength": 2,
+      "description": "Natural language search query (min 2 characters)"
+     },
+     "sources": {
+      "description": "Source types to search. Omit to search all.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bookmarks",
+        "notes",
+        "documents",
+        "vault",
+        "voice"
+       ]
+      }
+     },
+     "corpora": {
+      "description": "Corpora to search. \"local\" (the instance index) is always included; external ids come from the registered corpus config (self-host only — on cloud external corpora are rejected by name).",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "weights": {
+      "description": "Optional per-corpus RRF weights, e.g. { \"external:xyz\": 2 } — a heavier corpus dominates the fused ranking.",
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "number"
+      }
+     },
+     "limit": {
+      "default": 20,
+      "description": "Maximum results to return (1-50).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "exclude_mine": {
+      "description": "Leave out notes and documents this agent wrote itself (its reports, replies and memories), so they never crowd out what the person wrote. Default false.",
+      "type": "boolean"
+     },
+     "include_archived": {
+      "description": "Include archived notes/documents/bookmarks. Default true — the archive is searched like the working space; archived results are marked archived: true and need a slightly better match to outrank current work. Pass false to search only the working space. Deleted items are always excluded.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  },
+  {
+   "name": "glassy_note_create",
+   "description": "Create a note: a short capture, a checklist or a board (a canvas note), recorded as written by you. Types: text, checklist, draw, youtube, music, rss, spotify, vimeo and canvas. Unknown types default to text. It lands in the person’s working space (place \"shared\", the default) where they see it; place \"own\" keeps it in your own space. For long-form writing use glassy_create_document; for a memory only you need, glassy_remember; for an end-of-session record, glassy_create_digest. A board or dashboard is a canvas note: set type \"canvas\" and put one self-contained HTML page in content (inline CSS and inline script are allowed; content_format is ignored for a canvas). The board is drawn on a white page: a dark design must set its own background (for example on body), or light text will not show. Content with no HTML in it (markdown, plain words) shows as plain text, not a board, and the result carries a CANVAS_NOT_HTML warning. A canvas renders in a sandboxed frame: scripts and forms run, but it cannot open pop-ups or reach the app. A plain <a href> is opened by Glassy on click (a link into this Glassy, such as /#/notes/<id>, opens in the same window; another site opens a new tab). Every absolute URL in the page (src, href) must be on this instance's canvas origin allowlist, or the whole canvas refuses to render; the result then carries a CANVAS_ORIGIN_BLOCKED warning naming the origin. Relative and same-origin URLs are always allowed. To show a picture stored in this Glassy on a board, use /widget/image/<path under uploads>, e.g. <img src=\"/widget/image/images/abc.webp\"> (an upload returns it as canvasUrl); a /uploads/... path is rewritten to that lane when the board renders. Change a board later with glassy_note_update; a board the person has open redraws.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Note title (required, 1-1000 characters)"
+     },
+     "content": {
+      "description": "Body content (Markdown or plain text, max 100,000 chars). Stored AS AUTHORED.",
+      "type": "string",
+      "maxLength": 100000
+     },
+     "content_format": {
+      "description": "Format of content. Defaults to plaintext. Declare markdown when the body is Markdown so readers get it back unchanged.",
+      "type": "string",
+      "enum": [
+       "html",
+       "json",
+       "markdown",
+       "checklist",
+       "plaintext",
+       "unknown"
+      ]
+     },
+     "tags": {
+      "description": "Optional tags (max 20, each max 64 chars)",
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     },
+     "place": {
+      "description": "Where it lives: \"shared\" (default, the working space the person sees) or \"own\" (your own space: hidden from the person's everyday views, search and assistant, but listed for them in Settings → Agent access (MCP)). Use own for scratch, run state and notes to yourself.",
+      "type": "string",
+      "enum": [
+       "shared",
+       "own"
+      ]
+     },
+     "type": {
+      "default": "text",
+      "description": "Note type. Default: text. Use canvas for a board or dashboard (one HTML page in content).",
+      "type": "string",
+      "enum": [
+       "text",
+       "checklist",
+       "draw",
+       "youtube",
+       "music",
+       "rss",
+       "spotify",
+       "vimeo",
+       "canvas"
+      ]
+     },
+     "color": {
+      "description": "Note color theme (e.g., \"default\", \"blue\", \"green\"). Default: \"default\".",
+      "type": "string"
+     },
+     "images": {
+      "description": "Optional images to attach (max 50, 50MB total across all src values). Same validation as the REST note API.",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "src": {
+         "type": "string",
+         "description": "Image URL or /uploads path"
+        },
+        "alt": {
+         "description": "Alt text",
+         "type": "string"
+        }
+       },
+       "required": [
+        "src"
+       ]
+      }
+     },
+     "is_public": {
+      "description": "Publish the note so it can be opened outside the app. TWO surfaces, and they are not interchangeable: #/w/<slug>/<noteId> is the Public Window — it renders every note type including canvas, and on a self-hosted appliance it is forced members-only, so \"public\" there means you and any members you added. #/present/<kind>/<id> is chrome-free and owner-only — use it to hand the owner exactly one artifact to review; the kinds are published at capabilities.presentation.kinds. Paid feature on cloud free tiers; always allowed on bundled Clear/self-host instances. Mirrors the REST blockPublicShareForFree gate exactly — the MCP path can never bypass it.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "title"
+    ]
+   }
+  },
+  {
+   "name": "glassy_note_update",
+   "description": "Update a note by id or ref. Only the fields you send change, and the edit is recorded as yours. Use archived: true to file away your finished working papers (reversible with archived: false, unlike delete); place moves a note between shared, archive and your own space (send place or archived, not both). needs_review: true flags a note you left unfinished. To change a board (a canvas note), send the whole HTML page again in content; a board the person has open redraws. Fields this tool does not write come back as IGNORED_FIELD warnings, never silently dropped.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Note ID or short ref (e.g. 7K3MQPZ2, or note:7K3MQPZ2)"
+     },
+     "title": {
+      "description": "New title (max 1000 chars)",
+      "type": "string",
+      "maxLength": 1000
+     },
+     "content": {
+      "description": "New body content (max 100,000 chars)",
+      "type": "string",
+      "maxLength": 100000
+     },
+     "tags": {
+      "description": "Replace tags (max 20, each max 64 chars)",
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     },
+     "color": {
+      "description": "New color theme",
+      "type": "string"
+     },
+     "images": {
+      "description": "Replace the note's attached images (max 50, 50MB total across all src values). Absent = unchanged; an empty array clears them.",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "src": {
+         "type": "string",
+         "description": "Image URL or /uploads path"
+        },
+        "alt": {
+         "description": "Alt text",
+         "type": "string"
+        }
+       },
+       "required": [
+        "src"
+       ]
+      }
+     },
+     "is_public": {
+      "description": "Publish (true) or unpublish (false) the note to the owner's Public Window. Turning it ON enforces the same paid entitlement as the REST routes (blockPublicShareForFree / canShareIPublic); turning it OFF is always allowed. Absent = unchanged.",
+      "type": "boolean"
+     },
+     "needs_review": {
+      "description": "Raise (true) or clear (false) the unfinished-work flag. Raise it on a note you left half-done so the owner sees the note needs their attention; the owner clears it. Absent = unchanged.",
+      "type": "boolean"
+     },
+     "place": {
+      "description": "Move the note: \"shared\" (the working space the person sees), \"archive\" (filed away, still searchable), or \"own\" (your own space: hidden from the person's everyday views, search and assistant, but listed for them in Settings → Agent access (MCP)). Do not send together with archived. Absent = unchanged.",
+      "type": "string",
+      "enum": [
+       "shared",
+       "archive",
+       "own"
+      ]
+     },
+     "archived": {
+      "description": "File the note away (true) or bring it back (false). REVERSIBLE, unlike glassy_note_delete: an archived note keeps its content, its embeddings and its id, is hidden from glassy_list_notes unless you pass include_archived, and is still readable with glassy_read_note. Use this to tidy your own output instead of deleting it. Absent = unchanged.",
+      "type": "boolean"
+     },
+     "items": {
+      "description": "Replace the note's checklist items (max 500). Absent = unchanged; an empty array clears them. For checklist notes these ARE the body.",
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "pinned": {
+      "description": "Pin (true) or unpin (false) the note. Absent = unchanged.",
+      "type": "boolean"
+     },
+     "timestamp": {
+      "description": "Override the note's displayed timestamp (ISO or any date string). Absent = unchanged.",
+      "type": "string"
+     },
+     "show_border": {
+      "description": "Show (true) or hide (false) the note's border. Absent = unchanged.",
+      "type": "boolean"
+     },
+     "border_style": {
+      "description": "Border style name. Absent = unchanged.",
+      "type": "string"
+     },
+     "transparency": {
+      "description": "Glass/transparency value. Absent = unchanged; an empty string clears it.",
+      "type": "string"
+     },
+     "content_format": {
+      "description": "How the content is encoded: one of html, json, markdown, checklist, plaintext, unknown. Absent = unchanged.",
+      "type": "string",
+      "enum": [
+       "html",
+       "json",
+       "markdown",
+       "checklist",
+       "plaintext",
+       "unknown"
+      ]
+     },
+     "is_hidden": {
+      "description": "Hide (true) or show (false) the note from default listings. Absent = unchanged.",
+      "type": "boolean"
+     },
+     "reminder_at": {
+      "description": "Reminder datetime (ISO). Absent = unchanged; an empty string clears it.",
+      "type": "string"
+     },
+     "background_image": {
+      "description": "Background image URL or /uploads path. Absent = unchanged; an empty string clears it.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": {}
+   }
+  },
+  {
+   "name": "glassy_list_notes",
+   "description": "List notes, newest first, with filters (type, tag, archived and the other listed fields) and pagination. Use it to browse or enumerate, for example every board with type \"canvas\" or your unfinished notes; to find notes by topic use glassy_search. A tag filter matches the whole tag exactly (see glassy_get_tags for the tags that exist). Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "tag": {
+      "description": "Filter to notes carrying this EXACT tag (case-insensitive, whitespace trimmed). A whole tag must match, so \"ship\" does NOT return notes tagged \"shipped\" or \"status:shipped\" — use glassy_get_tags to see the tags that exist.",
+      "type": "string"
+     },
+     "type": {
+      "description": "Filter by note type",
+      "type": "string",
+      "enum": [
+       "text",
+       "checklist",
+       "draw",
+       "youtube",
+       "music",
+       "rss",
+       "spotify",
+       "vimeo",
+       "canvas"
+      ]
+     },
+     "color": {
+      "description": "Filter by color theme",
+      "type": "string"
+     },
+     "include_archived": {
+      "default": false,
+      "description": "Whether to include archived notes. Default: false",
+      "type": "boolean"
+     },
+     "limit": {
+      "default": 50,
+      "description": "Max items to return (1-100, default 50)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "cursor": {
+      "description": "Pagination cursor — the `createdAt` (`timestamp`) of the last item from the previous page (ISO string). Used as `WHERE timestamp < ?`",
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "glassy_read_note",
+   "description": "Read one note in full by id or by its 8-character ref (bare or \"note:\"-prefixed): content, tags, who wrote and last edited it, and its flags. Use it to confirm a search hit before you cite it. A drawing (type draw) returns its typed words as content, its pages and a timeline under ink (for notes taken while Listen recorded: what was said and what was written or sketched, in time order), and its page pictures as image content; stroke data is not returned. A voice memo id (a glassy_search hit with sourceType voice) returns its whole transcript as content, with its summary and, when recorded with times, timed segments. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Note ID or short ref (e.g. 7K3MQPZ2, or note:7K3MQPZ2), or a voice memo's id"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   }
+  },
+  {
+   "name": "glassy_read_document",
+   "description": "Read one document in full by id or by its 8-character ref (bare or \"doc:\"-prefixed): content, tags, folder and who wrote it. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Document ID or short ref (e.g. 7K3MQPZ2, or doc:7K3MQPZ2)"
+     },
+     "format": {
+      "description": "Body format to return. Defaults to markdown, which an agent can read and edit. A document authored in Markdown comes back byte-identical; one a person edited in the rich editor is converted. Pass html for exact structure (inline styles, alignment, sub/superscript).",
+      "type": "string",
+      "enum": [
+       "markdown",
+       "html"
+      ]
+     }
+    },
+    "required": [
+     "id"
+    ]
+   }
+  },
+  {
+   "name": "glassy_create_document",
+   "description": "Create a document: long-form writing such as a report, plan, journal or draft. Notes hold short captures; documents hold the longer work. It is recorded as written by you (your agent key) and filed in the \"Agent work\" folder unless you pass folder_id, so the person’s own documents stay in front; name their folder when it belongs with their work. place \"own\" keeps it in your own space. Archive working papers (plans, receipts, reports) with glassy_update_document once their job is done.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Document title (required, max 500 characters)"
+     },
+     "content": {
+      "description": "Document body. Stored AS AUTHORED: Markdown stays Markdown and HTML stays HTML; reads return the authored format unless another is requested.",
+      "type": "string"
+     },
+     "tags": {
+      "description": "Optional tags (max 20, each max 64 chars). Invalid tags are rejected with an INVALID_TAGS error.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "folder_id": {
+      "description": "Folder id. Without one, the document goes into the \"Agent work\" folder, so the person's own documents stay in front.",
+      "type": "string"
+     },
+     "is_public": {
+      "description": "Publish into the owner's Public Window (paid feature). A public document has its own link: #/w/<slug>/doc/<id>.",
+      "type": "boolean"
+     },
+     "place": {
+      "description": "Where it lives: \"shared\" (default, the working space the person sees) or \"own\" (your own space: hidden from the person's everyday views, search and assistant, but listed for them in Settings → Agent access (MCP)). Use own for scratch, run state and notes to yourself.",
+      "type": "string",
+      "enum": [
+       "shared",
+       "own"
+      ]
+     },
+     "content_format": {
+      "description": "Format of content. Both are detected, but stating it makes the stored contract explicit.",
+      "type": "string",
+      "enum": [
+       "markdown",
+       "html"
+      ]
+     }
+    },
+    "required": [
+     "title"
+    ]
+   }
+  },
+  {
+   "name": "glassy_request_review",
+   "description": "Ask the owner a question about your work and get a click back. Include linked_type/linked_id (note, document or canvas) when the question is about a specific item so the owner can open it. Put your reasoning in `context` rather than lengthening the question, and use `choice_notes` to say what each choice commits to — an owner choosing between two unlabelled options is guessing, not reviewing. If you set a deadline, give one a person can realistically meet — hours, not minutes — unless the decision is genuinely urgent; once it passes the request expires and you run your fallback. Poll with glassy_get_review. The person sees the question as a card under Decisions on Today, with the linked item beside it. Use it for anything consequential (publishing, deleting the person’s things, spending, choices only they can make); for a heads-up that needs no answer use glassy_notify. How many questions can wait at once, and how many an hour, depends on the Glassy and the plan; a refusal names the number.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "The question, phrased so one of the choices answers it (max 2000 characters)"
+     },
+     "context": {
+      "description": "Why you are asking — the situation, what you already tried, what is at stake. Separate from the question (max 2000 characters).",
+      "type": "string",
+      "maxLength": 2000
+     },
+     "choices": {
+      "description": "The offered answers — 2 to 10 distinct short strings. Defaults to [\"yes\",\"no\"].",
+      "minItems": 2,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "choice_notes": {
+      "description": "Map of choice label to its one-line consequence, e.g. {\"publish\":\"goes live immediately\",\"hold\":\"I keep editing\"}. Keys must be offered choices; unknown keys are refused, not dropped. Max 200 characters each.",
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "linked_type": {
+      "description": "The kind of item the question is about, so the owner can open it.",
+      "type": "string",
+      "enum": [
+       "note",
+       "document",
+       "canvas"
+      ]
+     },
+     "linked_id": {
+      "description": "The id of that note, document or canvas (required when linked_type is set). A canvas is addressed by its note id.",
+      "type": "string"
+     },
+     "requiresComment": {
+      "description": "Choices that must carry a comment to answer. Default: choices matching /change|reject|revise/i.",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "audience": {
+      "description": "Self-host with several people: ask a group or person instead of only the owner — a group’s name, \"everyone\" or a person’s name (needs reach). Everyone in it sees the question on Today.",
+      "type": "string"
+     },
+     "rule": {
+      "description": "With audience: when it counts as decided. anyone: first answer. everyone: all agree. majority: most of them. person: only `decider` decides, the rest advise. Default anyone.",
+      "type": "string",
+      "enum": [
+       "anyone",
+       "everyone",
+       "majority",
+       "person"
+      ]
+     },
+     "decider": {
+      "description": "With rule \"person\": the member whose answer decides, by name.",
+      "type": "string"
+     },
+     "deadline": {
+      "description": "ISO 8601 datetime by which the decision is needed, e.g. \"2026-10-07T23:59:00Z\". Optional — absent means \"whenever\". Prefer hours, not minutes, unless urgent: the owner may not see it sooner.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question"
+    ]
+   }
+  },
+  {
+   "name": "glassy_create_digest",
+   "description": "Post an end-of-session digest: a note, tagged \"digest\" and signed with your name, that says what you did and what it means. It is the durable record of a work session the person can read and search. Use glassy_notify for a short ping that needs no record, glassy_request_review when you need a decision, and glassy_remember for state only you need.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "title": {
+      "description": "Optional digest title; the note is auto-titled \"Digest — YYYY-MM-DD — <title>\"",
+      "type": "string",
+      "maxLength": 200
+     },
+     "sections": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "heading": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        "body": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 10000
+        }
+       },
+       "required": [
+        "heading",
+        "body"
+       ]
+      },
+      "description": "The digest body, one or more sections rendered as markdown headings"
+     }
+    },
+    "required": [
+     "sections"
+    ]
+   }
+  },
+  {
+   "name": "glassy_notify",
+   "description": "Send the owner a low-stakes awareness notification (at most 10 a minute on a self-hosted Glassy; fewer on a free cloud account). Use for \"this happened\" pings that need no decision — anything needing a choice goes through glassy_request_review. With `audience`, send to people instead (\"everyone\", a group or a name; needs reach; 20 an hour); each can tap Seen.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "What happened, in one or two sentences"
+     },
+     "level": {
+      "description": "Severity. Default info.",
+      "type": "string",
+      "enum": [
+       "info",
+       "warn",
+       "error"
+      ]
+     },
+     "audience": {
+      "description": "Send to \"everyone\", a group or a person instead of only the owner. Needs reach. Each person can tap Seen; glassy_notify returns the message id.",
+      "type": "string"
+     },
+     "title": {
+      "description": "With audience: a short headline; `message` becomes the detail.",
+      "type": "string",
+      "maxLength": 200
+     },
+     "link": {
+      "description": "With audience: an in-app link to open, e.g. \"#/notes/<id>\".",
+      "type": "string",
+      "maxLength": 500
+     },
+     "onBehalfOf": {
+      "description": "With audience: the member who asked you to send it, by name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "message"
+    ]
+   }
+  },
+  {
+   "name": "glassy_list_members",
+   "description": "List the people on this Glassy: each person’s name, whether they are an admin, and color (and, for an admin’s key, their options: shareMode direct, approval or off; supervised; sharedDevice), and the groups (Everyone and any an admin made). Use these names as `audience` or `people` in glassy_share, glassy_assign, glassy_notify, glassy_request_review and glassy_create_event. Needs reach, which an admin grants to a key in People → Agents. Self-host only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {}
+   }
+  },
+  {
+   "name": "glassy_share",
+   "description": "Share an item with a person, a group or everyone, in one call. Members are told it was shared and it appears in their lists; group shares follow the group, so someone added to the group later gets it too. No approval step when the key’s owner shares directly (shareMode direct). Needs reach. Self-host only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "itemType": {
+      "type": "string",
+      "enum": [
+       "note",
+       "document",
+       "folder",
+       "calendar"
+      ],
+      "description": "What to share. A board (canvas) is a note."
+     },
+     "itemId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Its id. You can share only what your key’s owner owns."
+     },
+     "audience": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Who: \"everyone\", a group’s name, or a person’s name. See glassy_list_members."
+     },
+     "permission": {
+      "description": "read: they can open it. edit: they can change it too. Default edit; use read for reference material.",
+      "type": "string",
+      "enum": [
+       "read",
+       "edit"
+      ]
+     },
+     "onBehalfOf": {
+      "description": "The member who asked you to do this, by name. Recorded in the activity log.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "itemType",
+     "itemId",
+     "audience"
+    ]
+   }
+  },
+  {
+   "name": "glassy_assign",
+   "description": "Assign a note, board or checklist item to people. Each gets a notification now and a reminder at dueAt and sees it under \"Assigned to you\" on Today. Someone who can't open the note yet gets edit access only when the key's owner owns it (when the key's owner shares with approval, they are asked to accept first; otherwise the call is refused with NOT_YOURS_TO_SHARE). Ticking the item completes it. Needs reach. Self-host only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "noteId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The note or board (canvas) with the task."
+     },
+     "itemId": {
+      "description": "A checklist item’s id, to assign one item rather than the whole note.",
+      "type": "string"
+     },
+     "people": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "minItems": 1,
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ],
+      "description": "Who: names, or a group’s name. See glassy_list_members."
+     },
+     "dueAt": {
+      "description": "ISO 8601 time it is due. A reminder goes out then.",
+      "type": "string"
+     },
+     "onBehalfOf": {
+      "description": "The member who asked you to do this, by name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "noteId",
+     "people"
+    ]
+   }
+  },
+  {
+   "name": "glassy_checkin",
+   "description": "Set up a recurring check-in. At each run everyone in the audience is asked (notification and Today); their answers appear together on a board shared with them to read. Returns the board’s note id and the next run time. Needs reach. Self-host only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "What to ask, in a friendly sentence."
+     },
+     "audience": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Who answers: \"everyone\", a group or a person."
+     },
+     "cadence": {
+      "description": "Default weekly.",
+      "type": "string",
+      "enum": [
+       "daily",
+       "weekly",
+       "monthly"
+      ]
+     },
+     "weekday": {
+      "description": "For weekly: 0 Sunday … 6 Saturday. Default 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6
+     },
+     "dayOfMonth": {
+      "description": "For monthly. Default 1.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 28
+     },
+     "hour": {
+      "description": "Local hour to ask. Default 18.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23
+     },
+     "timezone": {
+      "description": "IANA time zone, e.g. \"America/New_York\". Default the server’s.",
+      "type": "string"
+     },
+     "onBehalfOf": {
+      "description": "The member who asked you to set this up, by name.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question",
+     "audience"
+    ]
+   }
+  },
+  {
+   "name": "glassy_get_schedule",
+   "description": "Get the person’s calendar events in a time range: a preset (`range`: `today`, `this_week`, `next_week`) or a window of your own (`from` and `to`, ISO dates, with no `range`). With nothing given, today. Includes calendar names/colors and linked note ids. Each timed event carries start_local and end_local (ISO with the zone’s offset) and time_zone, so you can say the person’s local time. Read the schedule before creating or moving an event; for open time use glassy_find_free_slots. Read-only.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "range": {
+      "description": "Preset range. Leave it out and give from/to for a window of your own; with neither, today.",
+      "type": "string",
+      "enum": [
+       "today",
+       "this_week",
+       "next_week",
+       "explicit"
+      ]
+     },
+     "from": {
+      "description": "Window start (ISO). Give it together with `to`; no `range` needed.",
+      "type": "string"
+     },
+     "to": {
+      "description": "Window end (ISO timestamp, inclusive). Give it together with `from`.",
+      "type": "string"
+     },
+     "calendar_id": {
+      "description": "Only events of this calendar.",
+      "type": "string"
+     },
+     "include_note_links": {
+      "default": true,
+      "description": "Include note_id links in results.",
+      "type": "boolean"
+     },
+     "time_zone": {
+      "description": "IANA zone to show times in, such as \"Europe/Berlin\". Default: the calendar's zone (the person's, learned from the app), else UTC.",
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "glassy_create_event",
+   "description": "Create a calendar event. Without `confirm:true` it returns a proposal only and writes nothing: show the person the proposal, then call again with confirm:true. Event creation on local calendars is available on all tiers. On a self-hosted Glassy with several people, `calendar_id` may be a shared calendar the key’s owner can edit, and `for` names who the event is for; both need reach.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Event title"
+     },
+     "start_at": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Start timestamp (ISO)"
+     },
+     "end_at": {
+      "description": "End timestamp (ISO). For an all-day event: the midnight AFTER the last day (exclusive, as in iCalendar); omit for a one-day event.",
+      "type": "string"
+     },
+     "all_day": {
+      "default": false,
+      "description": "All-day event",
+      "type": "boolean"
+     },
+     "calendar_id": {
+      "description": "Target calendar (defaults to first local calendar)",
+      "type": "string"
+     },
+     "note_id": {
+      "description": "Optional linked note id",
+      "type": "string"
+     },
+     "location": {
+      "description": "Optional location",
+      "type": "string"
+     },
+     "description": {
+      "description": "Optional description",
+      "type": "string"
+     },
+     "for": {
+      "description": "People the event is for, by name (self-host, needs reach). Shown as their colors on the shared calendar.",
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "confirm": {
+      "default": false,
+      "description": "Set true to actually create the event. Without it, only a proposal is returned.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "title",
+     "start_at"
+    ]
+   }
+  }
+ ]
+}
