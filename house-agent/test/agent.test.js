@@ -140,6 +140,20 @@ test('the service speaks the gateway surface Glassy already uses, and needs its 
 test('a turn that ends without words says what was actually done', () => {
   assert.strictEqual(saidNothing([{ tool: 'glassy_search', ok: true }, { tool: 'glassy_note_create', args: { title: 'Week plan' }, ok: true }]), 'I made the note “Week plan”.')
   assert.strictEqual(saidNothing([{ tool: 'glassy_request_review', args: { question: 'Make Leo an admin?' }, ok: true }]), 'I asked you under Decisions: “Make Leo an admin?”.')
-  assert.match(saidNothing([{ tool: 'glassy_search', ok: true }]), /found nothing to change/)
+  assert.match(saidNothing([{ tool: 'glassy_search', ok: true }]), /couldn’t put an answer together/)
   assert.match(saidNothing([{ tool: 'glassy_note_create', args: { title: 'x' }, ok: false }]), /couldn’t do that/)
+})
+
+test('a lookup that ends without words gets one more try, with no tools, to answer from what it found', async () => {
+  const out = await runTask({
+    task: 'what is on my list?',
+    tools: toModelTools(schema),
+    model: scripted([
+      { content: '', toolCalls: [{ name: 'glassy_search', args: { query: 'list' } }] },
+      { content: '', toolCalls: [] },
+      { content: 'Your list has milk and eggs.', toolCalls: [] },
+    ]),
+    callTool: async () => ({ text: 'Shopping list: milk, eggs', isError: false }),
+  })
+  assert.strictEqual(out.reply, 'Your list has milk and eggs.')
 })

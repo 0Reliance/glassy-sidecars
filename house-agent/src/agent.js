@@ -28,6 +28,7 @@ const TOOLS = [
 ]
 
 const PUBLISH_ARGS = ['is_public', 'isPublic', 'public']
+const WRITE_TOOLS = new Set(['glassy_note_create', 'glassy_note_update', 'glassy_create_document', 'glassy_share', 'glassy_assign', 'glassy_checkin', 'glassy_notify', 'glassy_create_event', 'glassy_create_digest', 'glassy_request_review'])
 const DESCRIPTION_LIMIT = 500
 const RESULT_LIMIT = 4000
 
@@ -40,6 +41,7 @@ function systemPrompt({ name = 'House agent', today = new Date().toISOString().s
     'Write short, plain notes. Never invent facts, names or dates.',
     'You cannot delete anything, make anything public, change who is in the group or who is an admin, or spend money.',
     'When someone asks for one of those, do not just say no: call glassy_request_review with a short question for a person, then tell them you asked.',
+    'A question you ask with glassy_request_review goes to the person who asked you, under Decisions in their Glassy. Say so plainly; do not call them the owner.',
     'To ask the whole group a question, use glassy_request_review with an audience.',
     'If a tool is not available to you, do not try it again: ask a person with glassy_request_review.',
     'When you are done, answer in one or two plain sentences that say what you did.',
@@ -120,7 +122,22 @@ async function runTask({ task, history = [], tools, model, callTool, prompt = {}
   const last = result.steps.at(-1)
   const stoppedEarly = result.steps.length >= maxSteps && (last?.toolCalls?.length ?? 0) > 0
   if (stoppedEarly) return { reply: STOPPED, steps, stoppedEarly }
-  return { reply: (result.text || '').trim() || saidNothing(steps), steps, stoppedEarly: false }
+  let reply = (result.text || '').trim()
+  // Small models often stop after a tool call with no words. If it only looked things up, ask it
+  // once more, with no tools, to answer from what it found (pilot: a search answered "found
+  // nothing to change"). A write is already described from its steps.
+  const wrote = steps.some(x => x.ok && WRITE_TOOLS.has(x.tool))
+  if (!reply && steps.some(x => x.ok) && !wrote) {
+    try {
+      const again = await generateText({
+        model, system: systemPrompt(prompt), temperature: 0,
+        messages: [...history, { role: 'user', content: task }, ...result.response.messages,
+          { role: 'user', content: 'Answer my request now in a few plain sentences, from what you found. Do not call any tools.' }],
+      })
+      reply = (again.text || '').trim()
+    } catch { /* fall back to describing the steps */ }
+  }
+  return { reply: reply || saidNothing(steps), steps, stoppedEarly: false }
 }
 
 function parseInput(input) {
@@ -149,7 +166,7 @@ function saidNothing(steps) {
     else if (s.tool === 'glassy_checkin') done.push('set up the check-in')
   }
   if (done.length) return `I ${[...new Set(done)].join(', and ')}.`
-  if (steps.some(x => x.ok)) return 'I looked, but found nothing to change. Tell me a little more and I’ll try again.'
+  if (steps.some(x => x.ok)) return 'I looked, but couldn’t put an answer together. Tell me a little more and I’ll try again.'
   return 'I couldn’t do that. Try asking another way, or in a smaller piece.'
 }
 
