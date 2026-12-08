@@ -164,3 +164,22 @@ test('a long question is cut at a word, with an ellipsis', () => {
   assert.match(said, /Notes can be…”/)
   assert.doesNotMatch(said, /archi”/)
 })
+
+test('a refused call is reported to the model as not done, and its code is kept', async () => {
+  let seen = ''
+  const model = new MockLanguageModelV4({
+    doGenerate: async ({ prompt }) => {
+      const toolMsg = prompt.find(m => m.role === 'tool')
+      if (!toolMsg) return { content: [{ type: 'tool-call', toolCallId: 'c1', toolName: 'glassy_request_review', input: '{"question":"Make Leo an admin?"}' }], finishReason: { unified: 'tool-calls', raw: undefined }, usage, warnings: [] }
+      seen = JSON.stringify(toolMsg.content)
+      return { content: [{ type: 'text', text: 'I could not ask.' }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }
+    },
+  })
+  const out = await runTask({
+    task: 'make Leo an admin', tools: toModelTools(schema), model,
+    callTool: async () => ({ text: '{"error":"INVALID_CHOICES","message":"A decision needs two choices."}', isError: true }),
+  })
+  assert.match(seen, /This did not happen/)
+  assert.deepStrictEqual(out.steps.map(x => x.code), ['INVALID_CHOICES'])
+})
+

@@ -60,6 +60,7 @@ function toModelTools(mcpTools, allow = TOOLS) {
     }))
 }
 
+const NOT_DONE = 'This did not happen. Do not tell the person it did; fix the call and try again, or tell them you could not do it. Glassy said:'
 const STOPPED = 'I stopped before finishing: the request needed more steps than I take at once. Ask again with a smaller piece.'
 
 /**
@@ -93,7 +94,12 @@ async function runTask({ task, history = [], tools, model, callTool, prompt = {}
         }
         try {
           const r = await callTool(t.name, args)
-          steps.push({ tool: t.name, args, ok: !r.isError })
+          // A refusal's code (Glassy's own word, never the member's) says why a step failed.
+          const code = r.isError ? (String(r.text).match(/"error"\s*:\s*"([A-Z_]+)"/) || [])[1] || 'ERROR' : undefined
+          steps.push({ tool: t.name, args, ok: !r.isError, ...(code ? { code } : {}) })
+          // Said plainly, so the reply can't claim it: gpt-oss:20b answered "I asked you" after a
+          // glassy_request_review that Glassy refused (pilot round 2, 8 Dec 2026).
+          if (r.isError) return `${NOT_DONE} ${String(r.text).slice(0, RESULT_LIMIT)}`
           return String(r.text).slice(0, RESULT_LIMIT)
         } catch (err) {
           if (err.status === 401) throw err // a pass that doesn't check out ends the request

@@ -83,7 +83,7 @@ function createApp(cfg, deps = {}) {
       sessions.record(key, task, out.reply)
       // Opt-in, for whoever runs it: which tools ran and whether they worked. Never the arguments or
       // the reply, which are a member's words.
-      if (cfg.logSteps) console.log(`[house-agent] steps: ${out.steps.map(x => `${x.tool}:${x.ok ? 'ok' : 'failed'}`).join(' ') || 'none'}${out.stoppedEarly ? ' (stopped early)' : ''}`)
+      if (cfg.logSteps) console.log(`[house-agent] steps: ${out.steps.map(x => `${x.tool}:${x.ok ? 'ok' : `failed${x.code ? `(${x.code})` : ''}`}`).join(' ') || 'none'}${out.stoppedEarly ? ' (stopped early)' : ''}`)
       send(res, 200, {
         id: `chatcmpl_${crypto.randomUUID()}`,
         object: 'chat.completion',
