@@ -120,7 +120,7 @@ async function runTask({ task, history = [], tools, model, callTool, prompt = {}
   const last = result.steps.at(-1)
   const stoppedEarly = result.steps.length >= maxSteps && (last?.toolCalls?.length ?? 0) > 0
   if (stoppedEarly) return { reply: STOPPED, steps, stoppedEarly }
-  return { reply: (result.text || '').trim() || 'Done.', steps, stoppedEarly: false }
+  return { reply: (result.text || '').trim() || saidNothing(steps), steps, stoppedEarly: false }
 }
 
 function parseInput(input) {
@@ -128,4 +128,29 @@ function parseInput(input) {
   try { return JSON.parse(input) } catch { return {} }
 }
 
-module.exports = { TOOLS, systemPrompt, toModelTools, runTask }
+/**
+ * The model finished without a word (small models often do after a tool call). Say what was
+ * actually done, from the steps that succeeded, instead of a bare "Done." that tells the person
+ * nothing (staging pilot, 8 Dec 2026).
+ */
+function saidNothing(steps) {
+  const q = v => (typeof v === 'string' && v.trim() ? `“${v.trim().slice(0, 80)}”` : '')
+  const done = []
+  for (const s of steps.filter(x => x.ok)) {
+    const a = s.args || {}
+    if (s.tool === 'glassy_note_create') done.push(`made the note ${q(a.title) || 'you asked for'}`)
+    else if (s.tool === 'glassy_note_update') done.push(`updated the note ${q(a.title) || 'you asked about'}`)
+    else if (s.tool === 'glassy_create_document') done.push(`made the document ${q(a.title)}`.trim())
+    else if (s.tool === 'glassy_create_event') done.push(`added ${q(a.title) || 'it'} to your calendar`)
+    else if (s.tool === 'glassy_request_review') done.push(`asked you under Decisions${a.question ? `: ${q(a.question)}` : ''}`)
+    else if (s.tool === 'glassy_share') done.push('shared it')
+    else if (s.tool === 'glassy_assign') done.push('assigned it')
+    else if (s.tool === 'glassy_notify') done.push('sent the notice')
+    else if (s.tool === 'glassy_checkin') done.push('set up the check-in')
+  }
+  if (done.length) return `I ${[...new Set(done)].join(', and ')}.`
+  if (steps.some(x => x.ok)) return 'I looked, but found nothing to change. Tell me a little more and I’ll try again.'
+  return 'I couldn’t do that. Try asking another way, or in a smaller piece.'
+}
+
+module.exports = { TOOLS, systemPrompt, toModelTools, runTask, saidNothing }

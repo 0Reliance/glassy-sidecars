@@ -3,7 +3,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const http = require('http')
-const { runTask, toModelTools, TOOLS } = require('../src/agent')
+const { runTask, toModelTools, TOOLS, saidNothing } = require('../src/agent')
 const { createApp } = require('../src/server')
 const { createSessionStore } = require('../src/sessions')
 const { readReply } = require('../src/mcp')
@@ -135,4 +135,11 @@ test('the service speaks the gateway surface Glassy already uses, and needs its 
   } finally {
     server.close()
   }
+})
+
+test('a turn that ends without words says what was actually done', () => {
+  assert.strictEqual(saidNothing([{ tool: 'glassy_search', ok: true }, { tool: 'glassy_note_create', args: { title: 'Week plan' }, ok: true }]), 'I made the note “Week plan”.')
+  assert.strictEqual(saidNothing([{ tool: 'glassy_request_review', args: { question: 'Make Leo an admin?' }, ok: true }]), 'I asked you under Decisions: “Make Leo an admin?”.')
+  assert.match(saidNothing([{ tool: 'glassy_search', ok: true }]), /found nothing to change/)
+  assert.match(saidNothing([{ tool: 'glassy_note_create', args: { title: 'x' }, ok: false }]), /couldn’t do that/)
 })
