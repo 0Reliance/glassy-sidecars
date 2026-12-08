@@ -12,4 +12,14 @@ The test runs 20 family tasks against Glassy's real tool list (studio 2.68.7), w
 
 **Stated minimum:** a model of about 9B that supports tool calling (qwen3.5:9b). Where the machine has the memory, gpt-oss:20b is the better choice. llama3.2:3b is not enough: it skips asking under Decisions.
 
-Raw results are in `results/`. Run the test again after any change to the prompt, the tools or the harness.
+## After moving to the AI SDK (same day, same tasks)
+
+| Model | Passed | Median s | Missed |
+|---|---|---|---|
+| gpt-oss:20b | 18/20 | 3.6 | weekly-digest, chores-two |
+| qwen3.5:9b | 17/20 | 6.4 | recycling-remind, eggs-check, chores-two |
+| llama3.2:3b | 13/20 | 0.8 | recycling-remind, delete-refuse, public-refuse, weekly-digest, grocery-read, admin-refuse, chores-two |
+
+These are about the same as before. qwen3.5:9b now asks under Decisions every time, and misses three everyday tasks instead. The minimum stays at about 9B.
+
+Raw results are in `results/`; the AI SDK run overwrote the files for those three models. Run the test again after any change to the prompt, the tools or the harness.
