@@ -157,3 +157,10 @@ test('a lookup that ends without words gets one more try, with no tools, to answ
   })
   assert.strictEqual(out.reply, 'Your list has milk and eggs.')
 })
+
+test('a long question is cut at a word, with an ellipsis', () => {
+  const long = 'Can I archive your Shopping List note instead of deleting it? Notes can be archived but not deleted.'
+  const said = saidNothing([{ tool: 'glassy_request_review', args: { question: long }, ok: true }])
+  assert.match(said, /Notes can be…”/)
+  assert.doesNotMatch(said, /archi”/)
+})

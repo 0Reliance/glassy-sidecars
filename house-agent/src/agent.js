@@ -151,7 +151,9 @@ function parseInput(input) {
  * nothing (staging pilot, 8 Dec 2026).
  */
 function saidNothing(steps) {
-  const q = v => (typeof v === 'string' && v.trim() ? `“${v.trim().slice(0, 80)}”` : '')
+  // A long title or question is cut at a word, with an ellipsis, never mid-word ("archi”").
+  const cut = t => (t.length <= 80 ? t : `${t.slice(0, 80).replace(/\s+\S*$/, '')}…`)
+  const q = v => (typeof v === 'string' && v.trim() ? `“${cut(v.trim())}”` : '')
   const done = []
   for (const s of steps.filter(x => x.ok)) {
     const a = s.args || {}
