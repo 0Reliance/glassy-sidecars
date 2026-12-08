@@ -1,0 +1,38 @@
+Business Source License 1.1
+
+Parameters
+
+Licensor:             Poziverse, LLC
+Licensed Work:        Glassy sidecars, including Glassy Helper (house-agent/)
+                      and its image (ghcr.io/0reliance/glassy-helper).
+Change Date:          Three years after the date this version of the Licensed
+                      Work is first publicly released.
+Change License:       GNU Affero General Public License v3.0 (AGPL-3.0)
+Additional Use Grant: 1. Personal use. You may use the Licensed Work, free of
+                         charge, with one Glassy (or the two Glassys a
+                         Zero Reliance Pair covers) for one person's own
+                         personal, non-commercial use.
+                      2. Organisations and commercial use. You may use the
+                         Licensed Work for an organisation, a business or any
+                         commercial purpose with a Glassy covered by a seat
+                         pack bought from Poziverse, LLC, for up to the number
+                         of people that seat pack allows.
+                      3. Not granted. Offering the Licensed Work to others as a
+                         hosted or managed service, selling or reselling it, or
+                         including it in a commercial product or service,
+                         needs a separate written agreement with Poziverse, LLC.
+
+Notice
+
+The Business Source License (this document, or the "License") is not an
+Open Source license. However, the Licensed Work will eventually be made
+available under an Open Source license (AGPL-3.0) as stated above.
+
+See https://mariadb.com/bsl11 for the full Business Source License text.
+
+The Licensed Work is (c) 2026 Poziverse, LLC. All rights reserved.
+Glassy is a product of Poziverse, LLC.
+
+For commercial licensing inquiries: hello@glassy.fyi
+
+Effective date: 2026-12-08. Same terms as Glassy's own licence (Eric, 8 Dec 2026).
