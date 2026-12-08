@@ -1,0 +1,32 @@
+# Optional overlay: Glassy Helper, an agent the whole group can ask, on the group's own model.
+# Each member who asks it gets only what they could do themselves (Glassy hands it their pass).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ollama.yml -f docker-compose.helper.yml up -d
+#
+# Before the first start, set in .env:
+#   HELPER_TAG           a published Glassy Helper version (never latest)
+#   HELPER_GLASSY_KEY    a named agent key made for it in Glassy (Settings > Connections & data), named Helper
+#   HELPER_TOKEN         a long random string; paste the same one into its connection on the Agents page
+#   HELPER_MODEL         a model that passed its model test: qwen3.5:9b or larger (gpt-oss:20b where memory allows)
+# Then in Glassy: People > Agents, give Helper reach and "Let members ask it". On the Agents page, add a
+# Hermes connection named Helper at http://helper:8650 with that token.
+name: glassy-selfhost
+services:
+  helper:
+    image: ghcr.io/0reliance/glassy-helper:${HELPER_TAG:?set HELPER_TAG to a published Glassy Helper version}
+    container_name: glassy-helper
+    restart: unless-stopped
+    environment:
+      - GLASSY_MCP_URL=http://glassy:8080/mcp
+      - GLASSY_AGENT_KEY=${HELPER_GLASSY_KEY:?make a named agent key in Glassy and set HELPER_GLASSY_KEY}
+      - HOUSE_AGENT_TOKEN=${HELPER_TOKEN:?set HELPER_TOKEN to a long random string}
+      - OLLAMA_BASE_URL=${HELPER_OLLAMA_URL:-http://ollama:11434}
+      - HOUSE_AGENT_MODEL=${HELPER_MODEL:?set HELPER_MODEL to a tested model}
+      - HOUSE_AGENT_NAME=${HELPER_NAME:-Helper}
+    volumes: ['helper-data:/data']
+    # Not published on the host: only Glassy talks to it, over the compose network.
+    depends_on:
+      - glassy
+
+volumes:
+  helper-data: {}

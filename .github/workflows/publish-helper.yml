@@ -1,0 +1,47 @@
+name: Publish Glassy Helper image
+
+# Builds house-agent/ as ghcr.io/0reliance/glassy-helper. Only a tag publishes:
+#   helper-v<semver>  ->  ghcr.io/0reliance/glassy-helper:<semver>
+# The installer pins a version, never :latest. Every other push only runs the tests.
+
+on:
+  push:
+    branches: [main]
+    tags: ['helper-v*.*.*']
+  pull_request:
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: house-agent } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: house-agent/package-lock.json }
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/helper-v')
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        run: echo "version=${GITHUB_REF_NAME#helper-v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: docker/build-push-action@v6
+        with:
+          context: house-agent
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ghcr.io/0reliance/glassy-helper:${{ steps.v.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/0Reliance/glassy-sidecars
+            org.opencontainers.image.title=Glassy Helper
+            org.opencontainers.image.description=An agent the whole group can ask, on the group's own model, with each member's own rights.
