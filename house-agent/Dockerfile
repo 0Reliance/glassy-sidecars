@@ -1,6 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY src ./src
 ENV NODE_ENV=production HOUSE_AGENT_PORT=8650 HOUSE_AGENT_DATA=/data
 RUN mkdir -p /data && chown node:node /data
